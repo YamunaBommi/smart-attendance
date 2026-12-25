@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Smart Attendance - Login</title>
+    <style>
+        body { font-family: Arial, sans-serif; background: #f0f2f5; display: flex;
+            justify-content: center; align-items: center; height: 100vh; margin: 0; }
+        .card { background: #fff; padding: 32px; border-radius: 12px; width: 320px;
+            box-shadow: 0 4px 12px rgba(0,0,0,.1); }
+        h2 { margin-top: 0; text-align: center; }
+        input, button { width: 100%; padding: 10px; margin-top: 12px; box-sizing: border-box;
+            font-size: 15px; border-radius: 6px; }
+        input { border: 1px solid #ccc; }
+        button { background: #2563eb; color: #fff; border: none; cursor: pointer; }
+        button:hover { background: #1d4ed8; }
+        #error { color: #dc2626; margin-top: 12px; text-align: center; min-height: 20px; }
+    </style>
+</head>
+<body>
+<div class="card">
+    <h2>Smart Attendance</h2>
+    <input id="email" type="email" placeholder="Email">
+    <input id="password" type="password" placeholder="Password">
+    <button onclick="login()">Login</button>
+    <div id="error"></div>
+</div>
+
+<script>
+    async function login() {
+        const error = document.getElementById('error');
+        error.textContent = '';
+
+        const response = await fetch('/api/auth/login', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                email: document.getElementById('email').value,
+                password: document.getElementById('password').value
+            })
+        });
+
+        const data = await response.json();
+        if (!response.ok) {
+            error.textContent = data.error || 'Login failed';
+            return;
+        }
+
+        localStorage.setItem('token', data.token);
+        localStorage.setItem('role', data.role);
+        localStorage.setItem('name', data.name);
+        localStorage.setItem('userId', data.userId);
+
+        if (data.role === 'TEACHER') location.href = '/teacher.html';
+        else if (data.role === 'STUDENT') location.href = '/student.html';
+        else location.href = '/admin.html';
+    }
+</script>
+</body>
+</html>

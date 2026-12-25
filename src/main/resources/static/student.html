@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Student - Smart Attendance</title>
+    <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+    <style>
+        body { font-family: Arial, sans-serif; background: #f0f2f5; margin: 0; padding: 24px; }
+        .wrap { max-width: 480px; margin: auto; }
+        .card { background: #fff; padding: 24px; border-radius: 12px; margin-bottom: 16px;
+            box-shadow: 0 4px 12px rgba(0,0,0,.1); }
+        header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
+        input, select, button { width: 100%; padding: 10px; margin-top: 12px; font-size: 15px;
+            border-radius: 6px; box-sizing: border-box; }
+        input, select { border: 1px solid #ccc; }
+        button { border: none; color: #fff; cursor: pointer; background: #2563eb; }
+        button.small { width: auto; padding: 6px 12px; margin: 0; background: #6b7280; }
+        button.green { background: #16a34a; }
+        #msg { margin-top: 12px; min-height: 20px; font-weight: bold; }
+        .ok { color: #16a34a; } .bad { color: #dc2626; }
+        .percent { font-size: 40px; text-align: center; margin: 8px 0; }
+        .low { color: #dc2626; } .good { color: #16a34a; }
+        #reader { margin-top: 12px; }
+        .hidden { display: none; }
+    </style>
+</head>
+<body>
+<div class="wrap">
+    <header>
+        <h2 id="title">Student</h2>
+        <button class="small" onclick="logout()">Logout</button>
+    </header>
+
+    <div class="card">
+        <h3>Mark attendance</h3>
+        <button class="green" onclick="startScan()">Scan QR with camera</button>
+        <div id="reader"></div>
+        <input id="sessionId" type="number" placeholder="Session number (e.g. 5)">
+        <input id="code" type="text" placeholder="Code from teacher's screen">
+        <button onclick="mark()">Mark me present</button>
+        <div id="msg"></div>
+    </div>
+
+    <div class="card">
+        <h3>My attendance</h3>
+        <select id="course" onchange="loadSummary()"></select>
+        <div class="percent" id="percent">-</div>
+        <div id="detail" style="text-align:center;color:#6b7280"></div>
+    </div>
+</div>
+
+<script>
+    const token = localStorage.getItem('token');
+    const role = localStorage.getItem('role');
+    const myId = Number(localStorage.getItem('userId'));
+    if (!token || role !== 'STUDENT') location.href = '/login.html';
+    document.getElementById('title').textContent = 'Hello, ' + localStorage.getItem('name');
+
+    async function api(url, options = {}) {
+        options.headers = Object.assign({ 'Authorization': 'Bearer ' + token,
+            'Content-Type': 'application/json' }, options.headers);
+        const res = await fetch(url, options);
+        if (res.status === 401) { logout(); return null; }
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || 'Something went wrong');
+        return data;
+    }
+
+    function show(text, good) {
+        const msg = document.getElementById('msg');
+        msg.textContent = text;
+        msg.className = good ? 'ok' : 'bad';
+    }
+
+    function getLocation() {
+        return new Promise((resolve, reject) => {
+            if (!navigator.geolocation) return reject(new Error('Location not supported'));
+            navigator.geolocation.getCurrentPosition(
+                p => resolve(p.coords),
+                () => reject(new Error('Allow location access to mark attendance')),
+                { enableHighAccuracy: true, timeout: 15000 });
+        });
+    }
+
+    async function mark() {
+        try {
+            const sessionId = Number(document.getElementById('sessionId').value);
+            const code = document.getElementById('code').value.trim();
+            if (!sessionId || !code) throw new Error('Enter the session number and the code');
+            const coords = await getLocation();
+            await api('/api/attendance/mark', {
+                method: 'POST',
+                body: JSON.stringify({ sessionId, code,
+                    latitude: coords.latitude, longitude: coords.longitude })
+            });
+            show('Attendance marked. You are present!', true);
+            loadSummary();
+        } catch (e) { show(e.message, false); }
+    }
+
+    let scanner = null;
+    function startScan() {
+        if (scanner) return;
+        scanner = new Html5Qrcode('reader');
+        scanner.start({ facingMode: 'environment' }, { fps: 10, qrbox: 220 },
+            async text => {
+                try {
+                    const data = JSON.parse(text);
+                    document.getElementById('sessionId').value = data.sessionId;
+                    document.getElementById('code').value = data.code;
+                    await scanner.stop();
+                    scanner = null;
+                    document.getElementById('reader').innerHTML = '';
+                    mark();
+                } catch (e) { show('That is not an attendance QR code', false); }
+            }).catch(() => { scanner = null; show('Could not open the camera', false); });
+    }
+
+    async function loadCourses() {
+        const list = await api('/api/enrollments/student/' + myId);
+        const select = document.getElementById('course');
+        select.innerHTML = list.length
+            ? list.map(e => `<option value="${e.courseId}">${e.courseName}</option>`).join('')
+            : '<option value="">Not enrolled in any course</option>';
+        if (list.length) loadSummary();
+    }
+
+    async function loadSummary() {
+        const courseId = document.getElementById('course').value;
+        if (!courseId) return;
+        try {
+            const s = await api('/api/attendance/summary?courseId=' + courseId);
+            const p = document.getElementById('percent');
+            p.textContent = s.percentage + '%';
+            p.className = 'percent ' + (s.belowThreshold ? 'low' : 'good');
+            document.getElementById('detail').textContent =
+                s.classesAttended + ' of ' + s.classesHeld + ' classes' +
+                (s.belowThreshold ? ' - below 75%, attend more!' : '');
+        } catch (e) { document.getElementById('detail').textContent = e.message; }
+    }
+
+    function logout() { localStorage.clear(); location.href = '/login.html'; }
+    loadCourses();
+</script>
+</body>
+</html>

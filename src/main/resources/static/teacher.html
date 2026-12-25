@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Teacher - Smart Attendance</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    <style>
+        body { font-family: Arial, sans-serif; background: #f0f2f5; margin: 0; padding: 24px; }
+        .wrap { max-width: 520px; margin: auto; }
+        .card { background: #fff; padding: 24px; border-radius: 12px; margin-bottom: 16px;
+            box-shadow: 0 4px 12px rgba(0,0,0,.1); }
+        header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
+        select, button { width: 100%; padding: 10px; margin-top: 12px; font-size: 15px;
+            border-radius: 6px; box-sizing: border-box; }
+        button { border: none; color: #fff; cursor: pointer; background: #2563eb; }
+        button.danger { background: #dc2626; }
+        button.small { width: auto; padding: 6px 12px; margin: 0; background: #6b7280; }
+        #qr { display: flex; justify-content: center; margin: 16px 0; }
+        #msg { color: #dc2626; min-height: 20px; margin-top: 8px; }
+        .big { text-align: center; font-size: 20px; letter-spacing: 2px; font-family: monospace; }
+        .timer { text-align: center; color: #6b7280; margin-top: 8px; }
+        li { padding: 4px 0; }
+        .hidden { display: none; }
+    </style>
+</head>
+<body>
+<div class="wrap">
+    <header>
+        <h2 id="title">Teacher</h2>
+        <button class="small" onclick="logout()">Logout</button>
+    </header>
+
+    <div class="card" id="startCard">
+        <label>Choose your course</label>
+        <select id="course"></select>
+        <button onclick="startClass()">Start class</button>
+        <div id="msg"></div>
+    </div>
+
+    <div class="card hidden" id="liveCard">
+        <h3 id="liveTitle"></h3>
+        <div id="qr"></div>
+        <div class="big" id="codeText"></div>
+        <div class="timer">Changes in <span id="secs">30</span>s</div>
+        <button class="danger" onclick="endClass()">End class</button>
+    </div>
+
+    <div class="card hidden" id="presentCard">
+        <h3>Present so far: <span id="count">0</span></h3>
+        <ul id="present"></ul>
+    </div>
+</div>
+
+<script>
+    const token = localStorage.getItem('token');
+    const role = localStorage.getItem('role');
+    const myId = Number(localStorage.getItem('userId'));
+    if (!token || role !== 'TEACHER') location.href = '/login.html';
+
+    document.getElementById('title').textContent = 'Hello, ' + localStorage.getItem('name');
+
+    let sessionId = null, qrObj = null, qrTimer = null, tickTimer = null, listTimer = null;
+    let secondsLeft = 0;
+
+    async function api(url, options = {}) {
+        options.headers = Object.assign({ 'Authorization': 'Bearer ' + token,
+            'Content-Type': 'application/json' }, options.headers);
+        const res = await fetch(url, options);
+        if (res.status === 401) { logout(); return null; }
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || 'Something went wrong');
+        return data;
+    }
+
+    async function loadCourses() {
+        const courses = await api('/api/courses');
+        const mine = courses.filter(c => c.teacherId === myId);
+        const select = document.getElementById('course');
+        select.innerHTML = mine.length
+            ? mine.map(c => `<option value="${c.id}">${c.code} - ${c.name}</option>`).join('')
+            : '<option value="">No courses assigned to you</option>';
+    }
+
+    function getLocation() {
+        return new Promise((resolve, reject) => {
+            if (!navigator.geolocation) return reject(new Error('Location not supported'));
+            navigator.geolocation.getCurrentPosition(
+                p => resolve(p.coords),
+                () => reject(new Error('Allow location access so students can be checked against the classroom')),
+                { enableHighAccuracy: true, timeout: 15000 });
+        });
+    }
+
+    async function startClass() {
+        const msg = document.getElementById('msg');
+        msg.textContent = '';
+        try {
+            const courseId = Number(document.getElementById('course').value);
+            if (!courseId) throw new Error('Choose a course first');
+            const coords = await getLocation();
+            const session = await api('/api/sessions', {
+                method: 'POST',
+                body: JSON.stringify({ courseId, latitude: coords.latitude, longitude: coords.longitude })
+            });
+            sessionId = session.id;
+            document.getElementById('liveTitle').textContent =
+                session.courseName + ' (session ' + session.id + ')';
+            document.getElementById('startCard').classList.add('hidden');
+            document.getElementById('liveCard').classList.remove('hidden');
+            document.getElementById('presentCard').classList.remove('hidden');
+            refreshQr();
+            refreshList();
+            listTimer = setInterval(refreshList, 5000);
+        } catch (e) { msg.textContent = e.message; }
+    }
+
+    async function refreshQr() {
+        clearTimeout(qrTimer);
+        try {
+            const data = await api('/api/sessions/' + sessionId + '/qr');
+            const text = JSON.stringify({ sessionId: sessionId, code: data.code });
+            document.getElementById('codeText').textContent = data.code;
+            if (!qrObj) {
+                qrObj = new QRCode(document.getElementById('qr'), { text, width: 220, height: 220 });
+            } else {
+                qrObj.clear();
+                qrObj.makeCode(text);
+            }
+            secondsLeft = data.expiresInSeconds;
+            clearInterval(tickTimer);
+            tickTimer = setInterval(() => {
+                secondsLeft = Math.max(0, secondsLeft - 1);
+                document.getElementById('secs').textContent = secondsLeft;
+            }, 1000);
+            qrTimer = setTimeout(refreshQr, data.expiresInSeconds * 1000 + 300);
+        } catch (e) {
+            document.getElementById('codeText').textContent = e.message;
+        }
+    }
+
+    async function refreshList() {
+        try {
+            const list = await api('/api/attendance/session/' + sessionId);
+            document.getElementById('count').textContent = list.length;
+            document.getElementById('present').innerHTML =
+                list.map(a => `<li>${a.studentName}</li>`).join('');
+        } catch (e) { /* ignore, try again in 5s */ }
+    }
+
+    async function endClass() {
+        if (!confirm('End this class? Students can no longer mark attendance.')) return;
+        await api('/api/sessions/' + sessionId + '/end', { method: 'PUT' });
+        clearTimeout(qrTimer); clearInterval(tickTimer); clearInterval(listTimer);
+        alert('Class ended. Students under 75% have been alerted.');
+        location.reload();
+    }
+
+    function logout() { localStorage.clear(); location.href = '/login.html'; }
+
+    loadCourses();
+</script>
+</body>
+</html>
