@@ -1,0 +1,112 @@
+@import url('https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap');
+
+:root {
+    --primary: #6366f1;
+    --primary-dark: #4f46e5;
+    --green: #10b981;
+    --red: #ef4444;
+    --text: #1e293b;
+    --muted: #64748b;
+}
+
+* { font-family: 'Poppins', Arial, sans-serif; }
+
+body {
+    background: linear-gradient(135deg, #6366f1 0%, #8b5cf6 45%, #ec4899 100%) fixed !important;
+    min-height: 100vh;
+    color: var(--text);
+}
+
+/* Cards */
+.card {
+    background: rgba(255, 255, 255, 0.95);
+    border-radius: 20px;
+    box-shadow: 0 20px 40px rgba(0, 0, 0, 0.2);
+    border: 1px solid rgba(255, 255, 255, 0.6);
+    transition: transform .2s ease, box-shadow .2s ease;
+}
+.wrap .card:hover { transform: translateY(-3px); box-shadow: 0 26px 50px rgba(0, 0, 0, 0.25); }
+
+h2 { color: var(--text); font-weight: 700; }
+header h2 { color: #fff; text-shadow: 0 2px 8px rgba(0, 0, 0, 0.25); }
+h3 {
+    margin-top: 0;
+    color: var(--primary-dark);
+    border-left: 5px solid var(--primary);
+    padding-left: 10px;
+}
+
+/* Inputs */
+input, select {
+    border: 2px solid #e2e8f0 !important;
+    border-radius: 12px !important;
+    background: #f8fafc;
+    transition: border-color .2s, box-shadow .2s;
+}
+input:focus, select:focus {
+    outline: none;
+    border-color: var(--primary) !important;
+    box-shadow: 0 0 0 4px rgba(99, 102, 241, 0.2);
+    background: #fff;
+}
+
+/* Buttons */
+button {
+    background: linear-gradient(135deg, var(--primary), #8b5cf6) !important;
+    border-radius: 12px !important;
+    font-weight: 600;
+    letter-spacing: .3px;
+    box-shadow: 0 6px 14px rgba(99, 102, 241, 0.4);
+    transition: transform .15s ease, box-shadow .15s ease, filter .15s ease;
+}
+button:hover { transform: translateY(-2px); filter: brightness(1.08); box-shadow: 0 10px 20px rgba(99, 102, 241, 0.45); }
+button:active { transform: translateY(0); }
+button.green  { background: linear-gradient(135deg, #10b981, #059669) !important; box-shadow: 0 6px 14px rgba(16, 185, 129, 0.4); }
+button.danger { background: linear-gradient(135deg, #ef4444, #dc2626) !important; box-shadow: 0 6px 14px rgba(239, 68, 68, 0.4); }
+button.small  { background: rgba(255, 255, 255, 0.25) !important; box-shadow: none; border: 1px solid rgba(255, 255, 255, 0.5) !important; backdrop-filter: blur(6px); }
+
+/* Messages */
+.ok  { color: var(--green) !important; }
+.bad { color: var(--red) !important; }
+#error { font-weight: 500; }
+
+/* Teacher page */
+#qr {
+    background: #fff;
+    padding: 16px;
+    border-radius: 16px;
+    box-shadow: 0 8px 20px rgba(0, 0, 0, 0.12);
+    width: fit-content;
+    margin: 16px auto;
+}
+.big {
+    background: linear-gradient(135deg, #eef2ff, #fce7f3);
+    color: var(--primary-dark);
+    padding: 10px;
+    border-radius: 12px;
+    font-weight: 700;
+}
+.timer { font-weight: 600; color: var(--primary-dark); }
+#present li {
+    list-style: none;
+    background: #ecfdf5;
+    color: #047857;
+    margin: 6px 0;
+    padding: 8px 12px;
+    border-radius: 10px;
+    font-weight: 500;
+}
+#present li::before { content: "\2713  "; font-weight: 700; }
+#present { padding-left: 0; }
+
+/* Student page */
+.percent { font-size: 56px !important; font-weight: 700; }
+.percent.good { color: var(--green) !important; }
+.percent.low  { color: var(--red) !important; }
+
+/* Admin table */
+table { border-radius: 12px; overflow: hidden; }
+thead th { background: linear-gradient(135deg, var(--primary), #8b5cf6); color: #fff; padding: 10px; }
+tbody tr:nth-child(even) { background: #f1f5f9; }
+tbody tr:hover { background: #e0e7ff; }
+td { padding: 8px 10px; border-bottom: 1px solid #e2e8f0; }

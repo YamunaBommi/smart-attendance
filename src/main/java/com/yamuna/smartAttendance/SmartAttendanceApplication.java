@@ -6,10 +6,10 @@ import org.springframework.scheduling.annotation.EnableAsync;
 
 @EnableAsync
 @SpringBootApplication
+
 public class SmartAttendanceApplication {
 
 	public static void main(String[] args) {
 		SpringApplication.run(SmartAttendanceApplication.class, args);
 	}
-
 }
